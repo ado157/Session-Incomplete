@@ -14,7 +14,7 @@
 - `displayName`：文件列表和打印状态区显示的名称。
 - `summary`：文件列表显示的简短信息。
 - `content`：后续文件详情功能可读取的正文；打印列表不显示该内容。
-- `printDurationSeconds`：模拟打印时长，第一版资产配置为 20 秒。
+- `printDurationSeconds`：模拟打印时长，第一版资产配置为 20 秒。该序列化字段直接显示在每份资产的 Inspector 中，策划可逐份调整而无需修改代码。
 
 固定测试文件由 Inspector 配置给打印机控制器，不从其他系统读取。
 
