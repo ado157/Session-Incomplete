@@ -20,7 +20,7 @@
 
 ## 运行时状态
 
-`PrinterController` 只允许一项活动任务，维护：
+`PrinterController` 必须挂在始终启用的 `Canvas` 或 `DesktopRoot`，不能挂在会被收起的 `PrinterPage` 上；收起页面会停用 `PrinterPage`，而控制器需要让打印协程继续运行。它只允许一项活动任务，维护：
 
 - 当前选中文件；
 - 当前打印协程和进度；
@@ -51,7 +51,7 @@
 
 在 `PrinterPage` 的现有背景图之上创建：文件列表容器、打印按钮、设备/文件/状态/百分比文本、UGUI Slider 进度条和一个文件行预制体。
 
-`PrinterController` 配置固定文件资产、文件行预制体、列表容器和状态区控件。文件行预制体配置名称、摘要、状态文本、背景 Image 与 Button。
+`PrinterController` 配置固定文件资产、文件行预制体、列表容器和状态区控件。文件行预制体配置名称、摘要、状态文本、背景 Image 与 Button。控制器挂在 `Canvas` 或 `DesktopRoot`，而不是 `PrinterPage`。
 
 不修改其他场景、Package 或 ProjectSettings。
 
