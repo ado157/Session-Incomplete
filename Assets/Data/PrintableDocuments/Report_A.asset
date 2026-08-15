@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: report-a
   displayName: "\u4E8B\u6545\u62A5\u544A A"
+  fileType: "\u6587\u672C\u6587\u4EF6"
+  fileSize: 18 KB
   summary: "\u65E5\u671F\u3001\u6765\u6E90\u7B49\u7B80\u77ED\u4FE1\u606F"
   content: "\u6587\u4EF6\u6B63\u6587"
   printDurationSeconds: 20

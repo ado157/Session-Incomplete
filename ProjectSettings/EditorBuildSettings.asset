@@ -7,5 +7,11 @@ EditorBuildSettings:
   m_Scenes:
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
-    guid: 2cda990e2423bbf4892e6590ba056729
+    guid: 2c79ae5a679d6cf46ae715c3b791c832
+  - enabled: 1
+    path: Assets/Scenes/DesktopPrototype.unity
+    guid: bec3adf0169639842b96f71213452e33
+  - enabled: 1
+    path: Assets/Scenes/GameOver.unity
+    guid: d33619a3deee3234aa6f87ef80579ab6
   m_configObjects: {}

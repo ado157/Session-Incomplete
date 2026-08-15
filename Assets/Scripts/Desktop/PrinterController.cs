@@ -1,12 +1,14 @@
 using System.Collections;
 using System.Collections.Generic;
+using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public sealed class PrinterController : MonoBehaviour
 {
-    [Header("Documents")]
-    [SerializeField] private PrintableDocumentData[] documents;
+    [Header("Document Session")]
+    [SerializeField] private PrintableDocumentSession documentSession;
     [SerializeField] private PrinterDocumentItem documentItemPrefab;
     [SerializeField] private Transform documentListContent;
 
@@ -21,11 +23,18 @@ public sealed class PrinterController : MonoBehaviour
     [SerializeField] private Text printingProgressText;
     [SerializeField] private Slider printingProgressSlider;
 
+    [Header("Victory")]
+    [Min(0)]
+    [SerializeField] private int victorySceneBuildIndex = 2;
+
     private readonly Dictionary<PrintableDocumentData, PrinterDocumentItem> documentItems = new Dictionary<PrintableDocumentData, PrinterDocumentItem>();
-    private readonly HashSet<string> printedDocumentIds = new HashSet<string>();
     private PrintableDocumentData selectedDocument;
     private Coroutine printingCoroutine;
     private bool isPrinting;
+
+    public int PrintedDocumentCount => documentSession != null ? documentSession.PrintedDocumentCount : 0;
+    public int TotalDocumentCount => documentSession != null ? documentSession.DocumentCount : 0;
+    public event Action<int> PrintedDocumentCountChanged;
 
     private void Awake()
     {
@@ -36,6 +45,8 @@ public sealed class PrinterController : MonoBehaviour
         }
 
         printButton.onClick.AddListener(BeginPrint);
+        documentSession.StateChanged += RefreshDocumentItems;
+        documentSession.PrintedDocumentCountChanged += NotifyPrintedDocumentCountChanged;
     }
 
     private void Start()
@@ -50,6 +61,12 @@ public sealed class PrinterController : MonoBehaviour
         if (printButton != null)
         {
             printButton.onClick.RemoveListener(BeginPrint);
+        }
+
+        if (documentSession != null)
+        {
+            documentSession.StateChanged -= RefreshDocumentItems;
+            documentSession.PrintedDocumentCountChanged -= NotifyPrintedDocumentCountChanged;
         }
     }
 
@@ -69,11 +86,10 @@ public sealed class PrinterController : MonoBehaviour
 
     private void BuildDocumentList()
     {
-        foreach (PrintableDocumentData document in documents)
+        foreach (PrintableDocumentData document in documentSession.Documents)
         {
-            if (document == null || string.IsNullOrWhiteSpace(document.Id) || documentItems.ContainsKey(document))
+            if (documentItems.ContainsKey(document))
             {
-                Debug.LogWarning("PrinterController skipped a document with a missing ID, null reference, or duplicate asset.", this);
                 continue;
             }
 
@@ -85,7 +101,7 @@ public sealed class PrinterController : MonoBehaviour
 
     private void SelectDocument(PrintableDocumentData document)
     {
-        if (isPrinting || printedDocumentIds.Contains(document.Id))
+        if (isPrinting || documentSession.IsDocumentPrinted(document))
         {
             return;
         }
@@ -98,7 +114,7 @@ public sealed class PrinterController : MonoBehaviour
 
     private void BeginPrint()
     {
-        if (isPrinting || selectedDocument == null || printedDocumentIds.Contains(selectedDocument.Id))
+        if (isPrinting || selectedDocument == null || documentSession.IsDocumentPrinted(selectedDocument))
         {
             return;
         }
@@ -123,10 +139,23 @@ public sealed class PrinterController : MonoBehaviour
             yield return null;
         }
 
-        printedDocumentIds.Add(document.Id);
         isPrinting = false;
         printingCoroutine = null;
         selectedDocument = null;
+
+        if (!documentSession.TryCompletePrint(document))
+        {
+            ResetStatusView();
+            RefreshDocumentItems();
+            yield break;
+        }
+
+        if (documentSession.AllDocumentsPrinted)
+        {
+            SceneManager.LoadScene(victorySceneBuildIndex);
+            yield break;
+        }
+
         SetProgress(1f);
         printingStatusText.text = "已完成";
         RefreshDocumentItems();
@@ -136,13 +165,14 @@ public sealed class PrinterController : MonoBehaviour
     {
         foreach (KeyValuePair<PrintableDocumentData, PrinterDocumentItem> entry in documentItems)
         {
-            bool printed = printedDocumentIds.Contains(entry.Key.Id);
+            bool printed = documentSession.IsDocumentPrinted(entry.Key);
+            entry.Value.gameObject.SetActive(documentSession.IsDocumentVisible(entry.Key));
             entry.Value.SetPrinted(printed);
             entry.Value.SetListLocked(isPrinting);
             entry.Value.SetSelected(!printed && entry.Key == selectedDocument);
         }
 
-        printButton.interactable = !isPrinting && selectedDocument != null && !printedDocumentIds.Contains(selectedDocument.Id);
+        printButton.interactable = !isPrinting && selectedDocument != null && !documentSession.IsDocumentPrinted(selectedDocument);
     }
 
     private void ResetStatusView()
@@ -153,6 +183,11 @@ public sealed class PrinterController : MonoBehaviour
         SetProgress(0f);
     }
 
+    private void NotifyPrintedDocumentCountChanged(int printedDocumentCount)
+    {
+        PrintedDocumentCountChanged?.Invoke(printedDocumentCount);
+    }
+
     private void SetProgress(float normalizedProgress)
     {
         printingProgressSlider.value = normalizedProgress;
@@ -161,7 +196,7 @@ public sealed class PrinterController : MonoBehaviour
 
     private bool ReferencesAssigned()
     {
-        bool assigned = documents != null
+        bool assigned = documentSession != null
             && documentItemPrefab != null
             && documentListContent != null
             && printButton != null

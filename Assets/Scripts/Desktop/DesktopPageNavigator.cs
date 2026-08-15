@@ -27,6 +27,7 @@ public sealed class DesktopPageNavigator : MonoBehaviour
 
     [Header("Page Controllers")]
     [SerializeField] private PrinterController printerController;
+    [SerializeField] private FileDetailController fileDetailController;
 
     [Header("Page Canvas Groups")]
     [SerializeField] private CanvasGroup printerPageCanvasGroup;
@@ -260,6 +261,11 @@ public sealed class DesktopPageNavigator : MonoBehaviour
         if (pageId == DesktopPageId.Printer && printerController != null)
         {
             printerController.CancelActivePrint();
+        }
+
+        if (pageId == DesktopPageId.FileDetail && fileDetailController != null)
+        {
+            fileDetailController.ResetToFileList();
         }
 
         SetPageOpen(pageId, false);
