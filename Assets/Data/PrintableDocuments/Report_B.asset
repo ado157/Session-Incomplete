@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1697b13ab7df4cc7b15ee5534ff3b3eb, type: 3}
+  m_Name: Report_B
+  m_EditorClassIdentifier: 
+  id: report-b
+  displayName: "\u4E8B\u6545\u62A5\u544AB"
+  summary: "\u65E5\u671F\u3001\u6765\u6E90\u7B49\u7B80\u77ED\u4FE1\u606F"
+  content: "\u6587\u4EF6\u6B63\u6587"
+  printDurationSeconds: 20
