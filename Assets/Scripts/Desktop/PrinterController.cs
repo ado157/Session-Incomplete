@@ -14,6 +14,10 @@ public sealed class PrinterController : MonoBehaviour
 
     [Header("Controls")]
     [SerializeField] private Button printButton;
+    [SerializeField] private Button pauseButton;
+
+    [Header("Audio")]
+    [SerializeField] private AudioSource printingAudioSource;
 
     [Header("Status")]
     [SerializeField] private string printerDeviceName = "Office Printer";
@@ -31,6 +35,7 @@ public sealed class PrinterController : MonoBehaviour
     private PrintableDocumentData selectedDocument;
     private Coroutine printingCoroutine;
     private bool isPrinting;
+    private bool isPaused;
 
     public int PrintedDocumentCount => documentSession != null ? documentSession.PrintedDocumentCount : 0;
     public int TotalDocumentCount => documentSession != null ? documentSession.DocumentCount : 0;
@@ -45,8 +50,13 @@ public sealed class PrinterController : MonoBehaviour
         }
 
         printButton.onClick.AddListener(BeginPrint);
+        pauseButton.onClick.AddListener(PausePrint);
         documentSession.StateChanged += RefreshDocumentItems;
         documentSession.PrintedDocumentCountChanged += NotifyPrintedDocumentCountChanged;
+
+        printingAudioSource.playOnAwake = false;
+        printingAudioSource.loop = true;
+        printingAudioSource.Stop();
     }
 
     private void Start()
@@ -63,11 +73,18 @@ public sealed class PrinterController : MonoBehaviour
             printButton.onClick.RemoveListener(BeginPrint);
         }
 
+        if (pauseButton != null)
+        {
+            pauseButton.onClick.RemoveListener(PausePrint);
+        }
+
         if (documentSession != null)
         {
             documentSession.StateChanged -= RefreshDocumentItems;
             documentSession.PrintedDocumentCountChanged -= NotifyPrintedDocumentCountChanged;
         }
+
+        StopPrintingAudio();
     }
 
     public void CancelActivePrint()
@@ -79,7 +96,9 @@ public sealed class PrinterController : MonoBehaviour
         }
 
         isPrinting = false;
+        isPaused = false;
         selectedDocument = null;
+        StopPrintingAudio();
         ResetStatusView();
         RefreshDocumentItems();
     }
@@ -109,12 +128,23 @@ public sealed class PrinterController : MonoBehaviour
         selectedDocument = document;
         printingFileNameText.text = document.DisplayName;
         printingStatusText.text = "准备打印";
+        SetProgress(documentSession.GetPrintProgress(document));
         RefreshDocumentItems();
     }
 
     private void BeginPrint()
     {
-        if (isPrinting || selectedDocument == null || documentSession.IsDocumentPrinted(selectedDocument))
+        if (isPrinting)
+        {
+            if (isPaused)
+            {
+                ResumePrint();
+            }
+
+            return;
+        }
+
+        if (selectedDocument == null || documentSession.IsDocumentPrinted(selectedDocument))
         {
             return;
         }
@@ -125,23 +155,37 @@ public sealed class PrinterController : MonoBehaviour
     private IEnumerator PrintDocument(PrintableDocumentData document)
     {
         isPrinting = true;
+        isPaused = false;
         printingFileNameText.text = document.DisplayName;
         printingStatusText.text = "打印中";
+        StartPrintingAudio();
         RefreshDocumentItems();
 
-        float elapsedSeconds = 0f;
         float durationSeconds = Mathf.Max(0.1f, document.PrintDurationSeconds);
+        float savedProgress = documentSession.GetPrintProgress(document);
+        float elapsedSeconds = savedProgress * durationSeconds;
+        SetProgress(savedProgress);
 
         while (elapsedSeconds < durationSeconds)
         {
+            if (isPaused)
+            {
+                yield return null;
+                continue;
+            }
+
             elapsedSeconds += Time.deltaTime;
-            SetProgress(Mathf.Clamp01(elapsedSeconds / durationSeconds));
+            float normalizedProgress = Mathf.Clamp01(elapsedSeconds / durationSeconds);
+            documentSession.SetPrintProgress(document, normalizedProgress);
+            SetProgress(normalizedProgress);
             yield return null;
         }
 
         isPrinting = false;
+        isPaused = false;
         printingCoroutine = null;
         selectedDocument = null;
+        StopPrintingAudio();
 
         if (!documentSession.TryCompletePrint(document))
         {
@@ -173,6 +217,49 @@ public sealed class PrinterController : MonoBehaviour
         }
 
         printButton.interactable = !isPrinting && selectedDocument != null && !documentSession.IsDocumentPrinted(selectedDocument);
+        if (isPrinting && isPaused)
+        {
+            printButton.interactable = true;
+        }
+
+        pauseButton.interactable = isPrinting && !isPaused;
+    }
+
+    private void PausePrint()
+    {
+        if (!isPrinting || isPaused)
+        {
+            return;
+        }
+
+        isPaused = true;
+        printingStatusText.text = "已暂停";
+        printingAudioSource.Pause();
+        RefreshDocumentItems();
+    }
+
+    private void ResumePrint()
+    {
+        isPaused = false;
+        printingStatusText.text = "打印中";
+        printingAudioSource.UnPause();
+        RefreshDocumentItems();
+    }
+
+    private void StartPrintingAudio()
+    {
+        if (printingAudioSource.clip != null)
+        {
+            printingAudioSource.Play();
+        }
+    }
+
+    private void StopPrintingAudio()
+    {
+        if (printingAudioSource != null)
+        {
+            printingAudioSource.Stop();
+        }
     }
 
     private void ResetStatusView()
@@ -200,6 +287,8 @@ public sealed class PrinterController : MonoBehaviour
             && documentItemPrefab != null
             && documentListContent != null
             && printButton != null
+            && pauseButton != null
+            && printingAudioSource != null
             && printerDeviceText != null
             && printingFileNameText != null
             && printingStatusText != null

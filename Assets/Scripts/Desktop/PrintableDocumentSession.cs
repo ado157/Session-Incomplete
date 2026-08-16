@@ -10,6 +10,7 @@ public sealed class PrintableDocumentSession : MonoBehaviour
 
     private readonly List<PrintableDocumentData> validDocuments = new List<PrintableDocumentData>();
     private readonly HashSet<string> printedDocumentIds = new HashSet<string>();
+    private readonly Dictionary<string, float> documentPrintProgress = new Dictionary<string, float>();
     private int visibleDocumentCount;
 
     public event Action StateChanged;
@@ -37,6 +38,38 @@ public sealed class PrintableDocumentSession : MonoBehaviour
         return document != null && printedDocumentIds.Contains(document.Id);
     }
 
+    public float GetPrintProgress(PrintableDocumentData document)
+    {
+        if (document == null)
+        {
+            return 0f;
+        }
+
+        if (IsDocumentPrinted(document))
+        {
+            return 1f;
+        }
+
+        return documentPrintProgress.TryGetValue(document.Id, out float progress)
+            ? progress
+            : 0f;
+    }
+
+    public void SetPrintProgress(PrintableDocumentData document, float normalizedProgress)
+    {
+        if (!IsDocumentVisible(document) || IsDocumentPrinted(document))
+        {
+            return;
+        }
+
+        float clampedProgress = Mathf.Clamp01(normalizedProgress);
+        if (!documentPrintProgress.TryGetValue(document.Id, out float currentProgress)
+            || clampedProgress > currentProgress)
+        {
+            documentPrintProgress[document.Id] = clampedProgress;
+        }
+    }
+
     public bool TryCompletePrint(PrintableDocumentData document)
     {
         if (!IsDocumentVisible(document) || IsDocumentPrinted(document))
@@ -45,6 +78,7 @@ public sealed class PrintableDocumentSession : MonoBehaviour
         }
 
         printedDocumentIds.Add(document.Id);
+        documentPrintProgress[document.Id] = 1f;
         if (visibleDocumentCount < DocumentCount)
         {
             visibleDocumentCount++;
@@ -59,6 +93,7 @@ public sealed class PrintableDocumentSession : MonoBehaviour
     {
         validDocuments.Clear();
         printedDocumentIds.Clear();
+        documentPrintProgress.Clear();
 
         HashSet<string> documentIds = new HashSet<string>();
         if (documents != null)
